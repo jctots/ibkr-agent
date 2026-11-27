@@ -1,0 +1,40 @@
+/* The one stylesheet for the viewer's three tabs: Log (viewer/page.html), Rules
+   (viewer/rules.html) and System (docs/system.html). Each page links it;
+   viewer/server.py inlines it into the page at each request. Palette, type and base elements only: each
+   page keeps its own layout. */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600&display=swap");
+
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --fg: #1a2130; --muted: #5a6476; --line: #dce0e7;
+  --accent: #1d5aa6; --ok: #2c7a4b; --warn: #a35a06; --block: #b3261e;
+  --ok-bg: #e6f3ea; --warn-bg: #fbf0e1; --block-bg: #fbe9e7; --accent-bg: #e5eef9;
+  /* the log page: selected row, neutral chip and button, the highlight that marks a flag or a flash */
+  --sel: #fdf3cf; --chip: #eceff3; --mark: #c9a227;
+  --id-agent: #3b7be0; --id-gate: #d08a12; --id-user: #2e9e5b;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light dark;  /* native parts (option lists, the calendar popup) follow the theme */
+}
+:root[data-theme="light"] { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1319; --surface: #161b23; --fg: #e4e8ef; --muted: #98a2b3; --line: #2a313d;
+    --accent: #7eaaf0; --ok: #6cc08b; --warn: #e3a857; --block: #f08b80;
+    --ok-bg: #16291e; --warn-bg: #2d2214; --block-bg: #301a18; --accent-bg: #172338;
+    --sel: #3a3420; --chip: #222a35; --mark: #e3b341;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1319; --surface: #161b23; --fg: #e4e8ef; --muted: #98a2b3; --line: #2a313d;
+  --accent: #7eaaf0; --ok: #6cc08b; --warn: #e3a857; --block: #f08b80;
+  --ok-bg: #16291e; --warn-bg: #2d2214; --block-bg: #301a18; --accent-bg: #172338;
+  --sel: #3a3420; --chip: #222a35; --mark: #e3b341;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15.5px; line-height: 1.6; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; line-height: 1.2; }
+code { font-family: var(--f-mono); font-size: .88em; background: var(--accent-bg); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }

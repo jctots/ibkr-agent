@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal register</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* One reading column like the system page (docs/system.html); palette and type from the viewer's style.css. */
+body{margin:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:64px}
+.wrap{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+header.top{display:flex;flex-direction:column;gap:10px;padding-top:32px}
+section{display:flex;flex-direction:column;gap:14px;min-width:0;scroll-margin-top:16px}
+h1,h2,h3{text-wrap:balance;margin:0}
+h1{font-size:2.3rem;letter-spacing:-.01em}
+h2{font-size:1.45rem;padding-top:6px;border-top:1px solid var(--line)}
+h3{font-size:1.08rem;font-family:var(--f-body);margin-top:8px}
+p,ul,ol{margin:0;max-width:68ch}
+ul,ol{padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{font-size:1.08rem;color:var(--muted);max-width:68ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.88rem;color:var(--muted)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+table.register{font-size:.84rem}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.nw{white-space:nowrap}
+.chip{display:inline-block;font-family:var(--f-mono);font-size:.74rem;font-weight:500;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.c-ok{color:var(--ok);background:var(--ok-bg)} .c-warn{color:var(--warn);background:var(--warn-bg)}
+.c-block{color:var(--block);background:var(--block-bg)} .c-plan{color:var(--accent);background:var(--accent-bg)}
+.key{border-left:3px solid var(--accent);padding:4px 0 4px 14px;max-width:68ch}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+pre.mermaid{margin:0;background:transparent}
+.note{font-size:.88rem;color:var(--muted)}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px}
+nav.toc a{font-size:.88rem;color:var(--muted);text-decoration:none;padding:3px 12px;border:1px solid var(--line);border-radius:999px}
+nav.toc a:hover{color:var(--fg)}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <span class="eyebrow">market-intel · generated</span>
+  <h1>Signal register</h1>
+  <p class="lede">Every signal the agent can read or still needs: its golden source, an independent alternative and the tolerance between them, and its state.</p>
+  <div class="meta"><span>Part of: <a data-open="system" href="index.html#market-intel">System → market-intel</a></span><span>Source: <code>projects/market-intel/signals.md</code></span></div>
+</header>
+
+<section id="register">
+  <h2>Signals by need</h2>
+  <p>Generated from the register file, the one list; how sources are chosen is on <a data-open="system" href="index.html#mi-sources">System → market-intel → Sources</a>. <b>Used by</b> and <b>client</b> per signal are in the register file itself.</p>
+<!-- SIGNALS -->
+<p class="note">Generated from <code>projects/market-intel/signals.md</code> by <code>app/signal_page.py</code>: 37 signals, 23 built, 1 partial, 12 missing, the rest parked. Edit the register, not this section.</p>
+<h3 id="sig-N1">N1 — Rates and central banks</h3>
+<div class="scroll"><table class="register">
+<thead><tr><th>ID</th><th>Signal</th><th>Question it answers</th><th>Golden source</th><th>Alternative (tolerance)</th><th>State</th></tr></thead><tbody>
+<tr><td class="nw">N1.1</td><td>FOMC meeting dates</td><td>Is a Fed decision inside the trade's window?</td><td>Fed FOMC calendar</td><td>official; Finnhub calendar as completeness check (any date difference)</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N1.2</td><td>Fed funds target range</td><td>Where is policy now?</td><td>FRED (DFEDTARL/DFEDTARU, from the Fed)</td><td>official</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N1.3</td><td>Market-implied Fed path</td><td>What does the market price for the next meeting?</td><td>to find (CME FedWatch has no free API)</td><td>—</td><td><span class="chip c-block">missing</span></td></tr>
+<tr><td class="nw">N1.4</td><td>ECB deposit rate, €STR</td><td>What does parked EUR earn?</td><td>ECB Data Portal (€STR, deposit facility rate)</td><td>official</td><td><span class="chip c-ok">built</span></td></tr>
+</tbody></table></div>
+<h3 id="sig-N2">N2 — Inflation and growth</h3>
+<div class="scroll"><table class="register">
+<thead><tr><th>ID</th><th>Signal</th><th>Question it answers</th><th>Golden source</th><th>Alternative (tolerance)</th><th>State</th></tr></thead><tbody>
+<tr><td class="nw">N2.1</td><td>Release dates: CPI, jobs, PPI, retail sales, GDP, PCE</td><td>Which data releases fall before expiry?</td><td>FRED (next release) + OMB PFEI (whole year) + BEA (GDP, PCE, times)</td><td>the three cross-check each other (any date difference)</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N2.2</td><td>Last values: CPI and core (y/y, m/m), payrolls change, unemployment, PCE and core PCE (y/y), real GDP</td><td>What did the last release say?</td><td>FRED (from BLS/BEA)</td><td>official</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N2.3</td><td>Consensus for the next release</td><td>Is the next CPI expected hot or cool?</td><td>to choose (Finnhub calendar has estimates)</td><td>a second aggregator (difference &gt; 0.1 pt)</td><td><span class="chip c-block">missing</span></td></tr>
+<tr><td class="nw">N2.4</td><td>Euro area HICP, release dates</td><td>Where is euro inflation (it drives the ECB, so €STR)?</td><td>Eurostat / ECB</td><td>official</td><td><span class="chip c-block">missing</span></td></tr>
+</tbody></table></div>
+<h3 id="sig-N3">N3 — Event calendar</h3>
+<div class="scroll"><table class="register">
+<thead><tr><th>ID</th><th>Signal</th><th>Question it answers</th><th>Golden source</th><th>Alternative (tolerance)</th><th>State</th></tr></thead><tbody>
+<tr><td class="nw">N3.1</td><td>Market holidays and early closes</td><td>Which days is the market shut or short?</td><td>NYSE holiday page</td><td>Cboe holiday calendar (XSP trades on Cboe; any difference)</td><td><span class="chip c-ok">built</span> (NYSE only)</td></tr>
+<tr><td class="nw">N3.2</td><td>Quarterly expiration (third Friday of Mar/Jun/Sep/Dec)</td><td>Is there a quad-witching / index-rebalance day before expiry? (a December quad witching can fall inside a January condor's window)</td><td>rule: third Friday of the quarter month, moved to the previous open day for an NYSE holiday</td><td>Cboe expiration calendar (any difference)</td><td><span class="chip c-ok">built</span> no alternative</td></tr>
+<tr><td class="nw">N3.3</td><td>Earnings dates</td><td>Does the stock report before the option expires?</td><td>to choose (Finnhub / FMP)</td><td>the other one (any date difference)</td><td><span class="chip c-block">missing</span></td></tr>
+<tr><td class="nw">N3.4</td><td>Ex-dividend dates</td><td>Is early assignment likely on a covered call?</td><td>to choose (FMP / Finnhub)</td><td>the other one (any date difference)</td><td><span class="chip c-block">missing</span></td></tr>
+<tr><td class="nw">N3.5</td><td>Fund events (distributions, index changes)</td><td>Does anything change the parked fund?</td><td>the issuer's site</td><td>—</td><td><span class="chip c-block">missing</span></td></tr>
+</tbody></table></div>
+<h3 id="sig-N4">N4 — Company and fund data</h3>
+<div class="scroll"><table class="register">
+<thead><tr><th>ID</th><th>Signal</th><th>Question it answers</th><th>Golden source</th><th>Alternative (tolerance)</th><th>State</th></tr></thead><tbody>
+<tr><td class="nw">N4.1</td><td>Financials, valuation, debt</td><td>Would I own this stock at the strike?</td><td>SEC EDGAR (filings)</td><td>FMP / Finnhub (values &gt; 1 % apart)</td><td><span class="chip c-block">missing</span></td></tr>
+<tr><td class="nw">N4.2</td><td>Earnings history and estimates</td><td>How does it usually move on earnings?</td><td>to choose</td><td>a second provider</td><td><span class="chip c-block">missing</span></td></tr>
+<tr><td class="nw">N4.3</td><td>Fund facts: TER, holdings, domicile, distribution</td><td>Is the fund what I think it is?</td><td>the issuer's KID / factsheet</td><td>justETF (any difference)</td><td><span class="chip c-warn">partial</span> (by hand, cash-parking reference)</td></tr>
+</tbody></table></div>
+<h3 id="sig-N5">N5 — News</h3>
+<div class="scroll"><table class="register">
+<thead><tr><th>ID</th><th>Signal</th><th>Question it answers</th><th>Golden source</th><th>Alternative (tolerance)</th><th>State</th></tr></thead><tbody>
+<tr><td class="nw">N5.1</td><td>Market-wide news</td><td>What moved the market, and why?</td><td>Finnhub general news (free; mostly Reuters via Google News, CNBC)</td><td>none free yet: Alpha Vantage news is premium, FMP market news paid (a market-moving story only one has)</td><td><span class="chip c-ok">built</span> no alternative; in the briefing only with <code>--news</code> until the news-triage behaviour test passes</td></tr>
+<tr><td class="nw">N5.2</td><td>Per-ticker news</td><td>Anything new on this stock?</td><td>as N5.1</td><td>as N5.1</td><td><span class="chip c-block">missing</span></td></tr>
+</tbody></table></div>
+<h3 id="sig-N6">N6 — Options and vol positioning</h3>
+<div class="scroll"><table class="register">
+<thead><tr><th>ID</th><th>Signal</th><th>Question it answers</th><th>Golden source</th><th>Alternative (tolerance)</th><th>State</th></tr></thead><tbody>
+<tr><td class="nw">N6.1</td><td>VIX level</td><td>How much movement does the market price for SPX?</td><td>Cboe VIX history CSV</td><td>IBKR VIX index quote via gate (&gt; 0.2 pt)</td><td><span class="chip c-ok">built</span> no alternative</td></tr>
+<tr><td class="nw">N6.2</td><td>VIX term structure (VIX/VIX3M, VIX9D/VIX)</td><td>Is near-term fear above longer-term (inverted = stress)?</td><td>Cboe CSVs</td><td>IBKR index quotes via gate (ratio &gt; 0.02 apart)</td><td><span class="chip c-ok">built</span> no alternative</td></tr>
+<tr><td class="nw">N6.3</td><td>IV rank / percentile (VIX, 1 year)</td><td>Is vol rich or cheap against the last year?</td><td>Cboe VIX CSV</td><td>XSP ATM IV history from IBKR (&gt; 5 points): the gate has no history operation, so this needs an order-gate change, or a year of daily N6.9 logs</td><td><span class="chip c-ok">built</span> no alternative</td></tr>
+<tr><td class="nw">N6.4</td><td>Realised vol (RV20)</td><td>How much has SPX actually moved?</td><td>SPX closes in SqueezeMetrics DIX.csv</td><td>IBKR daily SPX bars via gate (&gt; 1 vol point)</td><td><span class="chip c-ok">built</span> no alternative</td></tr>
+<tr><td class="nw">N6.5</td><td>Vol risk premium (VIX − RV20)</td><td>Is implied paying more than realised?</td><td>derived from N6.1, N6.4</td><td>follows its inputs</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N6.6</td><td>SPX GEX (daily)</td><td>Are dealers long gamma (dampening) or short (amplifying)?</td><td>SqueezeMetrics DIX.csv</td><td>GEX computed from IBKR open interest (opposite sign)</td><td><span class="chip c-ok">built</span> no alternative</td></tr>
+<tr><td class="nw">N6.7</td><td>XSP option quotes, IV, greeks at chosen strikes</td><td>What credit, what delta, at these strikes?</td><td>IBKR via gate (OPRA + Cboe index feed)</td><td>official (exchange data)</td><td><span class="chip c-ok">built</span> greeks on paper confirmed (frozen data, market data type 2)</td></tr>
+<tr><td class="nw">N6.8</td><td>XSP skew: 25Δ put IV, 25Δ call IV, 25Δ risk reversal = IV(25Δ call) − IV(25Δ put)</td><td>Are puts priced much richer than calls?</td><td>IBKR chain via gate (IV interpolated at ±0.25Δ)</td><td>—</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N6.9</td><td>XSP ATM IV and its term structure (expiries nearest 30/45/60/90 days)</td><td>Is the chosen expiry rich against nearer and further ones?</td><td>IBKR chain via gate (IV interpolated at the forward, calls and puts averaged)</td><td>—</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N6.10</td><td>Expected move to expiry, and each short strike's distance in σ</td><td>How far does the market expect XSP to move by expiry, against my short strikes?</td><td>forward × ATM IV × √(DTE/365), via gate</td><td>ATM straddle ÷ 0.798 (&gt; 10 % apart)</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N6.11</td><td>Edge check: break-even win rate, market POP, RV20 POP</td><td>Does realised movement leave an edge over the credit?</td><td>derived (<code>pull_signals.py --condor</code>)</td><td>—</td><td><span class="chip c-ok">built</span> (logged, not a filter)</td></tr>
+<tr><td class="nw">N6.12</td><td>Unusual options flow</td><td>Is someone positioning big?</td><td>a paid options-flow provider (parked under the cost rule; candidates in <code>sources.md</code>)</td><td>—</td><td><span class="chip c-plan">parked</span></td></tr>
+<tr><td class="nw">N6.13</td><td>Single-stock IV level and IV rank / percentile</td><td>Is this stock's option premium rich or cheap for it?</td><td>IBKR via gate (stock option chain; history needs a gate history op, as for N6.3)</td><td>— (to choose)</td><td><span class="chip c-block">missing</span> needs the US equities data subscription (paper error 10168)</td></tr>
+<tr><td class="nw">N6.14</td><td>Single-stock option quotes, IV, greeks at chosen strikes</td><td>What premium, what delta, at this put or call strike?</td><td>IBKR via gate (OPRA)</td><td>official (exchange data)</td><td><span class="chip c-block">missing</span> same subscription as N6.13</td></tr>
+<tr><td class="nw">N6.15</td><td>Single-stock price and realised vol</td><td>Where is the stock, how much does it move vs its IV?</td><td>IBKR via gate</td><td>— (to choose)</td><td><span class="chip c-block">missing</span> price history needs a gate history op</td></tr>
+</tbody></table></div>
+<h3 id="sig-N7">N7 — Market state</h3>
+<div class="scroll"><table class="register">
+<thead><tr><th>ID</th><th>Signal</th><th>Question it answers</th><th>Golden source</th><th>Alternative (tolerance)</th><th>State</th></tr></thead><tbody>
+<tr><td class="nw">N7.1</td><td>SPX / XSP level and forward</td><td>Where is the index, and the forward for the expiry?</td><td>IBKR via gate (index quote; forward = IBKR's model underlying)</td><td>SPX close in DIX.csv ÷ 10 (end of day, &gt; 0.1 %)</td><td><span class="chip c-ok">built</span> no alternative</td></tr>
+<tr><td class="nw">N7.2</td><td>Treasury yields (2y, 10y)</td><td>Are rates moving fast?</td><td>FRED (from Treasury)</td><td>official</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N7.3</td><td>Credit spread (high-yield OAS)</td><td>Is credit stress building?</td><td>FRED (ICE BofA series, copyrighted: personal use only)</td><td>—</td><td><span class="chip c-ok">built</span></td></tr>
+<tr><td class="nw">N7.4</td><td>EUR/USD</td><td>What is the USD capital worth in EUR?</td><td>ECB reference rate (daily, ~14:15 CET)</td><td>IBKR quote via gate (&gt; 0.2 %)</td><td><span class="chip c-ok">built</span> no alternative</td></tr>
+</tbody></table></div>
+<!-- /SIGNALS -->
+</section>
+</div>
+
+<script>
+// Links to the other reference pages. Opened from the repo they're plain links. In the viewer this
+// page is a sandboxed frame that can't switch the viewer's tab, so a click asks the viewer to show that page there.
+// A link to a repo file has nothing behind it in the viewer: there it does nothing.
+if (window.parent !== window) document.addEventListener("click", e => {
+  const a = e.target.closest("a[href]");
+  if (!a || (!a.dataset.open && a.getAttribute("href").startsWith("#"))) return;
+  e.preventDefault();
+  if (a.dataset.open) parent.postMessage({open: a.dataset.open, id: a.hash.slice(1)}, "*");
+});
+</script>

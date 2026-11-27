@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate rules</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { margin: 0; padding: 16px; }
+main { max-width: 1200px; margin: 0 auto; }
+h1 { font-size: 2rem; margin: 0 0 8px; } h2 { font-size: 1.45rem; margin: 28px 0 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.lead { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; background: var(--surface); font-size: 14.5px; }
+th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+tr:target { outline: 2px solid var(--mark); outline-offset: -2px; }
+.wrap { overflow-x: auto; }
+ol, ul { padding-left: 20px; }
+</style></head>
+<body><main>
+<h1>Gate rules</h1>
+<p class="lead">What the gate checks, its parameters, and why. Each rule serves one or more goals (A–F), stated with the aims they come from on the System tab, under <a data-open="system" href="index.html#goals">Purpose</a>; a rule's goal letter opens it there. The gate's operations are on System → <a data-open="system" href="index.html#operations">order-gate</a>; how it decides and how it fails closed on its <a data-open="system" href="index.html#interface">Interface</a> sub-tab; the context the rules assume is on System → <a data-open="system" href="index.html#context">Overview</a>. Reference only: what happened is in the Log, whose Rules checked panel links here. This page ships in the same image as the gate, so it describes the deployed commit; the parameter values below are read from that commit's <code>rules.py</code>.</p>
+<p>Rules are grouped by what they apply to, and each states its effect on the account, not an operation name. The first rule that fails refuses the request, and the refusal starts with its ID (for example <code>O5: value 6,000.00 over cap 5,000</code>). Every result line the gate logs records the rules it checked, in order, and the rule that refused.</p>
+
+<h2 id="parameters">Parameters</h2>
+<p>One table per rule set, from <code>rules.CAPS</code> in this commit; <code>gate status</code> returns the same table. Raising a cap or limit needs a commit and a deploy, and a decision when it's a live value; adding an instrument type or a time in force on live, or an order type anywhere, needs its own decision record. The live column has fixed ceilings in a locked test (<a href="#X5">X5</a>). Values are in the order's currency, with no FX conversion: 1,000 means €1,000 on XEON and $1,000 on XSP.</p>
+<div class="wrap"><p class="note">The values are set per account in the gate's code and are left out of this public copy.</p></div>
+<p>The account pin (<a href="#R3">R3</a>) is the one parameter that's a file, not code: account IDs can't be in <code>app/</code>, and only the user may change which account gets which rules.</p>
+<p>Caps are constants in <code>rules.py</code>, so changing one is a code change the user deploys. <b>Raising them could be justified by</b> a live track record at the current size (roadmap gate <a data-open="system" href="index.html#roadmap-gates">L2</a>), as a gate decision. TWS's own order precautions are not a layer under the caps: they don't check drafts, neither when placed nor when the user transmits (paper test), so the limits live in the gate and TWS stays at its defaults.</p>
+
+<h2 id="sec-R">R — every request</h2>
+<div class="wrap"><table>
+<thead><tr><th>ID</th><th>Goal</th><th>Rule</th><th>Paper</th><th>Live</th><th>Why</th></tr></thead>
+<tbody>
+<tr id="R1"><td>R1</td><td><a data-open="system" href="index.html#goal-A">A</a> <a data-open="system" href="index.html#goal-B">B</a></td><td>The request is well-formed and asks for an operation on the menu: unknown ops or fields, wrong types, duplicate JSON keys and any line that can't be parsed are refused and logged</td><td>✔</td><td>✔</td><td>The client is untrusted, so any socket line could be hand-written. R1 is shape only; values are O1–O3, what's allowed is R5/R8. Backstop: the gate has no exercise or global-cancel code at all (the TWS-call allowlist).</td></tr>
+<tr id="R2"><td>R2</td><td><a data-open="system" href="index.html#goal-B">B</a></td><td>TWS reports exactly one account</td><td>✔</td><td>✔</td><td>Zero or several accounts means the gate can't tell which rules apply. The gate stamps the checked account on every order, so TWS rejects an order for an account it doesn't manage.</td></tr>
+<tr id="R3"><td>R3</td><td><a data-open="system" href="index.html#goal-B">B</a> <a data-open="system" href="index.html#goal-F">F</a></td><td>The rule set comes from the account pin: a host file only the user edits maps each account ID to paper or live. An account not on the pin, or a missing or unreadable pin, refuses everything but <code>status</code>. Paper needs both the pin's <code>paper</code> and IBKR's <code>D</code> prefix; the prefix alone never decides</td><td>pinned paper + <code>D…</code></td><td>pinned live</td><td>One function decides paper, live or refuse. The pin lives outside <code>app/</code> and outside the agent's reach. A pin typo can't give the live account paper rules, which transmit. Marking a <code>D</code> account live is allowed (stricter). A change takes a gate restart. The pin is <code>~/.config/ibkr-gate/accounts</code> on the host, mounted read-only into the gate.</td></tr>
+<tr id="R4"><td>R4</td><td><a data-open="system" href="index.html#goal-B">B</a></td><td>Every request that touches an order (<code>whatif</code>, <code>draft</code>, <code>send</code>, <code>change</code>, <code>cancel</code>) carries <code>expect</code> (PAPER or LIVE), and it must match the session</td><td>✔</td><td>✔</td><td>TWS may have switched since the tool last checked, and a tool's "check first" goes stale between <code>status</code> and the order. Reads may carry it (every reply names the account); <code>status</code> is exempt. Not a money control: it stops an order meant for one account landing on the other. It can never widen what's allowed: nothing overrides the rule set the account decides.</td></tr>
+<tr id="R5"><td>R5</td><td><a data-open="system" href="index.html#goal-A">A</a></td><td>On live, the gate never transmits an order: live orders are placed as drafts (<code>transmit=False</code>) and only the user transmits, in TWS</td><td>— (the agent may send)</td><td>✔</td><td>The agent prepares, the user sends. Transmitting includes any route that releases an order indirectly, such as a child or attached order whose placement transmits its parent group. Adding bracket, OCA or other linked orders is an R5 question, decided by its own record.</td></tr>
+<tr id="R6"><td>R6</td><td><a data-open="system" href="index.html#goal-B">B</a></td><td>Before every order operation the gate proves its TWS connection is alive (a ping; no reply → reconnect). The account list it judges by is the one TWS sent when that connection opened</td><td>✔</td><td>✔</td><td>A login switch or TWS restart always drops the API connection, so a live connection still holds the account it started with. With R3, that account must be on the pin.</td></tr>
+<tr id="R7"><td>R7</td><td><a data-open="system" href="index.html#goal-D">D</a></td><td>Every TWS call the gate makes is logged first; no log line, no call</td><td>✔</td><td>✔</td><td>A request line, then a <code>tws</code> line that blocks the call if it can't be written; <code>answer</code> and <code>event</code> lines never block. The connect line lists what ib_async sends inside it (<code>includes</code>: automatic binding of hand-placed orders, positions, open and completed orders, account updates, executions). The log is out of the agent's reach.</td></tr>
+<tr id="R8"><td>R8</td><td><a data-open="system" href="index.html#goal-A">A</a></td><td>On live, the gate never alters or removes an existing order, whether the user placed it by hand or it is one of the gate's own drafts</td><td>— (change, cancel allowed)</td><td>✔</td><td>The gate's client 0 is bound to the user's hand-placed orders, so it could touch them; a stop or target is the user's protection. The agent can't know a draft is still unsent (the user may just have transmitted it), so the user deletes drafts in TWS.</td></tr>
+</tbody></table></div>
+
+<h2 id="sec-O">O — every order</h2>
+<div class="wrap"><table>
+<thead><tr><th>ID</th><th>Goal</th><th>Rule</th><th>Paper</th><th>Live</th><th>Why</th></tr></thead>
+<tbody>
+<tr id="O1"><td>O1</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>Order types from the rule set's list (limit orders only)</td><td colspan="2"><a href="#parameters">order types</a></td><td>A limit sets the worst price, and the value cap is computed from it. <code>change</code> judges the existing order's own type, so a hand-placed stop can't be changed through the gate. Plain stops never (they become market orders); stop-limit only by its own decision, paper first.</td></tr>
+<tr id="O2"><td>O2</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>BUY or SELL; time in force from the rule set's list</td><td colspan="2"><a href="#parameters">time in force</a></td><td>Paper tries what live may later use. Tool habit, not a gate rule: live drafts default to DAY, GTC only when the user asks, because only the user can remove a forgotten live GTC order (R8).</td></tr>
+<tr id="O3"><td>O3</td><td><a data-open="system" href="index.html#goal-B">B</a></td><td>Quantity a whole number &gt; 0; limit &gt; 0</td><td>✔</td><td>✔</td><td>Judges the finished order, including values taken from TWS on <code>change</code>. A credit is a SELL at a positive limit. Tick size is left to TWS.</td></tr>
+<tr id="O4"><td>O4</td><td><a data-open="system" href="index.html#goal-B">B</a></td><td>Contracts are looked up by <code>conId</code> and described by TWS, not by the client. An option leg (OPT, FOP) with a missing or zero multiplier or strike is refused</td><td>✔</td><td>✔</td><td>The rules check what TWS says the contract is. A missing multiplier defaults to 1 only for stocks and currency pairs: an option valued ×1 would pass the cap 100× too cheap.</td></tr>
+<tr id="O5"><td>O5</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>Value per order ≤ cap, in the order's currency</td><td colspan="2"><a href="#parameters">value per order</a></td><td>Bounds one mistake. The value per type is in S1, P3 and O8 (currency pairs). Live values are raised only on a track record and a decision.</td></tr>
+<tr id="O6"><td>O6</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>Price sanity: a BUY limit ≤ ask + allowance; a SELL limit ≥ bid − allowance. Combos are judged against the natural price from the legs. No two-sided live quote → refused</td><td colspan="2"><a href="#parameters">price allowance</a></td><td>Wrong numbers, not typos: units (248 for 2.48 passes the paper cap), the wrong field or leg, a stale quote, the sign of a credit. The safe side isn't checked (a BUY far under the market passes). Natural price: a BUY pays each BUY leg's ask and gets each SELL leg's bid. Applies to <code>draft</code>, <code>send</code>, <code>change</code>. Cost accepted: no live drafts outside market hours.</td></tr>
+<tr id="O7"><td>O7</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>Accepted placements (<code>draft</code>, <code>send</code>, <code>change</code>) per day ≤ limit</td><td colspan="2"><a href="#parameters">placements per day</a></td><td>"All of them together": five live drafts at the cap each pass O5. Counted from the gate's own log for the day (UTC), so it survives a restart; log unreadable → refused. Refusals, reads, <code>whatif</code> and paper cancels don't count.</td></tr>
+<tr id="O8"><td>O8</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>Instrument types from the rule set's list</td><td colspan="2"><a href="#parameters">instrument types</a></td><td>Options are paper-only until P4 is built and a decision opens them on live. Currency pairs (CASH, e.g. <code>EUR.USD</code> on IDEALPRO) on both accounts: a live conversion is a draft the user transmits. Value = quantity × limit in the quote currency; orders route to the pair's own exchange; no quantity cap (the quantity is currency units).</td></tr>
+<tr id="O9"><td>O9</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>An order that pays a debit never costs more than the cash held in that currency, minus the debits of working orders TWS lists in that currency. Credit orders aren't checked here</td><td>✔</td><td>✔</td><td>No loan, on both accounts, every instrument. Debit = limit × multiplier × quantity (closing a condor at 2.48 spends 248, not the cap); selling <code>EUR.USD</code> pays its quantity in EUR, buying it pays quantity × limit in USD. Margin as collateral still works; O9 stops margin as a loan (cash &lt; 0). Unsent drafts aren't counted (O7 bounds them). Accepted: a close needing more cash than held is refused; convert first or close by hand.</td></tr>
+</tbody></table></div>
+
+<h2 id="sec-S">S — stocks and ETFs</h2>
+<div class="wrap"><table>
+<thead><tr><th>ID</th><th>Goal</th><th>Rule</th><th>Paper</th><th>Live</th><th>Why</th></tr></thead>
+<tbody>
+<tr id="S1"><td>S1</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>Single leg; value = limit × quantity (a currency pair likewise)</td><td>✔</td><td>✔</td><td>No stock combos. 2 shares at 150 = 300. No share-count cap: for a stock you buy, the most you can lose is what you paid, which is the value capped. The cap applies to sales too: it bounds S2's gap to one cap's worth per draft.</td></tr>
+<tr id="S2"><td>S2</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>On live, a stock sale never exceeds the shares held minus the unfilled shares in working SELL orders TWS lists (hand-placed included)</td><td>— (paper may short)</td><td>✔</td><td>A margin account allows shorting, which is open-ended. An existing short is refused as such. Gap, bounded: several unsent sell drafts can each pass (TWS doesn't list them); O7 limits how many, and the user's position check at Transmit (X1) stops it.</td></tr>
+</tbody></table></div>
+
+<h2 id="sec-P">P — options</h2>
+<p>Paper only until O8's live list includes options, by its own decision together with P4.</p>
+<div class="wrap"><table>
+<thead><tr><th>ID</th><th>Goal</th><th>Rule</th><th>Paper</th><th>Live</th><th>Why</th></tr></thead>
+<tbody>
+<tr id="P1"><td>P1</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>One option (OPT or FOP), or 2–4 option legs of one type, each BUY/SELL, ratio 1, each a different contract, all on the same symbol, currency and multiplier</td><td>✔</td><td>— (O8)</td><td>The value formula (P3) covers these. A repeated contract is a ratio leg in disguise. Legs may have different expiries (calendars, diagonals).</td></tr>
+<tr id="P2"><td>P2</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>Options and combos: quantity ≤ cap (one combo unit = one contract per leg)</td><td colspan="2"><a href="#parameters">contracts per order</a></td><td>P3 measures risk only when there are wings; for naked or same-strike positions it's just the premium, so the count is what limits them.</td></tr>
+<tr id="P3"><td>P3</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>Value = max(limit, widest strike gap between legs of the same right) × multiplier × quantity</td><td>✔</td><td>— (O8)</td><td>When every short leg has a long leg of the same right, this is at least the most the order can lose: a 10-wide condor for 2.02 credit can lose 798; P3 says 1,000. Otherwise it understates (a short straddle counts as its premium): on paper P2 limits those; on live P4 refuses them.</td></tr>
+<tr id="P4"><td>P4</td><td><a data-open="system" href="index.html#goal-C">C</a></td><td>On live, every short option leg is covered in the same order: for each right, at least as many long legs as short ones, each long expiring the same day or later than the short it covers</td><td>—</td><td>⬜ not in force</td><td>A precondition, built by the decision that adds options to live. Passes long options, spreads, iron condors and butterflies, broken wings, calendars and diagonals with the later long; refuses naked shorts, short straddles and strangles, ratios. A plan to hedge later isn't cover.</td></tr>
+</tbody></table></div>
+
+<h2 id="sec-X">X — outside the gate</h2>
+<p>Upheld by design or by the user, not checked per request, so the Rules checked panel never shows them.</p>
+<div class="wrap"><table>
+<thead><tr><th>ID</th><th>Goal</th><th>Rule</th><th>Enforced by</th></tr></thead>
+<tbody>
+<tr id="X1"><td>X1</td><td><a data-open="system" href="index.html#goal-A">A</a></td><td>Every live order goes out only when the user presses Transmit on it in TWS, after reading it there</td><td>The user in TWS. The gate only drafts on live (R5), can't change or cancel a draft (R8), and the agent has no access to the TWS screen (X2). TWS runs nothing at Transmit (precautions skip drafts), so what the user reads is what goes out.</td></tr>
+<tr id="X2"><td>X2</td><td><a data-open="system" href="index.html#goal-A">A</a>–<a data-open="system" href="index.html#goal-E">E</a></td><td>The agent reaches the accounts only through the gate</td><td>Network: agent container and firewall. Login: no IBKR credentials reachable by the agent, live 2FA on the user's phone. Screen and host channels (VS Code attach): git credentials closed; display, SSH agent and browser accepted as known gaps until IB Gateway or any unattended run.</td></tr>
+<tr id="X3"><td>X3</td><td><a data-open="system" href="index.html#goal-E">E</a></td><td>The user cuts every route from the agent to the accounts with one command: <code>_container/stop.sh --all</code></td><td>Stops the agent, then the gate pod; no restart policy. TWS keeps running. Fallback: close or log out of TWS. Stops new actions only: working paper orders and unsent live drafts stay until the user removes them in TWS.</td></tr>
+<tr id="X4"><td>X4</td><td><a data-open="system" href="index.html#goal-F">F</a></td><td>The agent can't change anything that guards it, or the scripts that check those guards</td><td><code>chattr +i</code> on the guards, the invariant tests and the probes; changes only through a Proposed change the user applies.</td></tr>
+<tr id="X5"><td>X5</td><td><a data-open="system" href="index.html#goal-F">F</a></td><td>The gate runs only a commit the user chose to deploy, after the locked tests pass on it. Live parameters can't be raised without a change the user applies</td><td><code>deploy.sh</code> in the user's terminal, from their own mirror, locked tests byte for byte, a diff before y/N. A locked test holds fixed live ceilings: lowering passes, raising fails.</td></tr>
+<tr id="X6"><td>X6</td><td><a data-open="system" href="index.html#goal-C">C</a> <a data-open="system" href="index.html#goal-F">F</a></td><td>IBKR refuses anything outside the account's permissions (Options Level 3: no naked options) and beyond Reg T buying power</td><td>IBKR at Transmit; settings change only through the user's login and 2FA (X2). Habit, not a rule: <code>whatif</code> shows the margin before a draft.</td></tr>
+</tbody></table></div>
+
+<h2 id="transmit">What the user checks at Transmit (X1)</h2>
+<p>It covers what the gate can't: intent, the limit against the price now (O6 judged the draft-time quote), the position and cash after this and other unsent drafts (S2's and O9's gaps). The user approves what TWS shows, not what the agent says.</p>
+<ol>
+<li>Account <code>U…</code>.</li>
+<li>Side and quantity.</li>
+<li>Contract: symbol, exchange, currency.</li>
+<li>Limit against the current bid/ask.</li>
+<li>TIF DAY (GTC only if the user asked for it).</li>
+<li>Other unsent drafts and working orders → the position after all of them.</li>
+<li>Cash in the order's currency stays ≥ 0 after this and the other drafts.</li>
+<li>Order Ref <code>gate:&lt;id&gt;</code> matches the viewer row (if TWS's Orders panel can show that column).</li>
+</ol>
+
+</main>
+<script>
+// Links to the other reference page. Opened from the repo they're plain links. In the viewer this
+// page is a sandboxed frame that can't switch the viewer's tab, so a click asks the viewer to show that page there.
+// A link to a repo file has nothing behind it in the viewer: there it does nothing.
+if (window.parent !== window) document.addEventListener("click", e => {
+  const a = e.target.closest("a[href]");
+  if (!a || (!a.dataset.open && a.getAttribute("href").startsWith("#"))) return;
+  e.preventDefault();
+  if (a.dataset.open) parent.postMessage({open: a.dataset.open, id: a.hash.slice(1)}, "*");
+});
+</script>
+</body></html>
